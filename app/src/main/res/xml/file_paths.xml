@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="shared_roasts"
+        path="roast_shares/" />
+    <cache-path
+        name="shared_interviews"
+        path="interview_shares/" />
+</paths>
