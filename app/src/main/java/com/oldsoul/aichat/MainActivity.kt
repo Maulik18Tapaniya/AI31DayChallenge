@@ -4,33 +4,50 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.dp
 import com.oldsoul.aichat.ui.chat.ChatScreen
+import com.oldsoul.aichat.ui.crorepati.CrorepatiRoute
 import com.oldsoul.aichat.ui.interviewer.MockInterviewerRoute
 import com.oldsoul.aichat.ui.roast.RoastScreen
 import com.oldsoul.aichat.ui.sampling.SamplingPlaygroundScreen
 import com.oldsoul.aichat.ui.theme.AIChatDay1Theme
+import kotlinx.coroutines.launch
 
 private enum class AppDestination(val label: String) {
-    Chat("Chat"),
-    SamplingPlayground("Sampling"),
-    Roast("Roast"),
-    Interview("Interview")
+    Chat("AI Chat"),
+    SamplingPlayground("Sampling Playground"),
+    Roast("Roast Code"),
+    Interview("Mock Interviewer"),
+    Crorepati("AI Crorepati")
 }
 
 class MainActivity : ComponentActivity() {
@@ -49,35 +66,84 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AIChatApp() {
     var selectedDestination by rememberSaveable { mutableStateOf(AppDestination.Chat) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            PrimaryTabRow(
-                selectedTabIndex = selectedDestination.ordinal,
-                modifier = Modifier.statusBarsPadding()
-            ) {
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "AI 31 Day Challenge",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                )
                 AppDestination.entries.forEach { destination ->
-                    Tab(
+                    NavigationDrawerItem(
+                        label = { Text(destination.label) },
                         selected = selectedDestination == destination,
-                        onClick = { selectedDestination = destination },
-                        text = { Text(text = destination.label) }
+                        onClick = {
+                            selectedDestination = destination
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
                     )
                 }
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-        ) {
-            when (selectedDestination) {
-                AppDestination.Chat -> ChatScreen()
-                AppDestination.SamplingPlayground -> SamplingPlaygroundScreen()
-                AppDestination.Roast -> RoastScreen()
-                AppDestination.Interview -> MockInterviewerRoute()
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                if (selectedDestination != AppDestination.Crorepati) {
+                    TopAppBar(
+                        title = { Text(selectedDestination.label) },
+                        navigationIcon = {
+                            val iconTint = MaterialTheme.colorScheme.onSurface
+                            IconButton(
+                                onClick = { scope.launch { drawerState.open() } },
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Canvas(modifier = Modifier.size(24.dp)) {
+                                    val strokeWidth = 2.2.dp.toPx()
+                                    val left = 3.dp.toPx()
+                                    val right = size.width - 3.dp.toPx()
+                                    listOf(
+                                        6.dp.toPx(),
+                                        size.height / 2f,
+                                        size.height - 6.dp.toPx()
+                                    ).forEach { y ->
+                                        drawLine(
+                                            color = iconTint,
+                                            start = Offset(left, y),
+                                            end = Offset(right, y),
+                                            strokeWidth = strokeWidth,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+            ) {
+                when (selectedDestination) {
+                    AppDestination.Chat -> ChatScreen()
+                    AppDestination.SamplingPlayground -> SamplingPlaygroundScreen()
+                    AppDestination.Roast -> RoastScreen()
+                    AppDestination.Interview -> MockInterviewerRoute()
+                    AppDestination.Crorepati -> CrorepatiRoute(
+                        onOpenDrawer = { scope.launch { drawerState.open() } }
+                    )
+                }
             }
         }
     }
