@@ -1,6 +1,7 @@
 package com.oldsoul.aichat.data
 
 import com.oldsoul.aichat.ui.crorepati.quizModel
+import com.oldsoul.aichat.ui.productionsafe.withRetry
 import org.json.JSONObject
 
 data class Question(
@@ -40,7 +41,7 @@ fun Question.shuffled(): Question {
 
 suspend fun newGame(topic: String): List<Question>? {
     repeat(2) {
-        val json = quizModel.generateContent("Topic: $topic").text.orEmpty()
+        val json = withRetry { quizModel.generateContent("Topic: $topic") }.text.orEmpty()
         val all = runCatching { parseQuiz(json) }.getOrDefault(emptyList())
         val good = all.filter { it.isValid() }
         println("Valid: ${good.size} of ${all.size}")

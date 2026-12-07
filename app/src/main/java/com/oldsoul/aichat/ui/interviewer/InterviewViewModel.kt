@@ -1,13 +1,17 @@
 package com.oldsoul.aichat.ui.interviewer
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.ai.type.FirebaseAIException
 import com.oldsoul.aichat.data.Usage
 import com.oldsoul.aichat.data.usage
 import com.oldsoul.aichat.ui.interview.Interview
 import com.oldsoul.aichat.ui.interview.Memory
+import com.oldsoul.aichat.ui.productionsafe.OFFLINE_ERROR_MESSAGE
+import com.oldsoul.aichat.ui.productionsafe.isDeviceOnline
+import com.oldsoul.aichat.ui.productionsafe.toAiError
 import com.oldsoul.aichat.utils.modelFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -21,7 +25,9 @@ import kotlinx.coroutines.launch
  * ViewModel managing the 5-question Mock Interviewer session using [Interview]
  * and [StateFlow], surviving configuration changes and screen rotation.
  */
-class InterviewViewModel : ViewModel() {
+class InterviewViewModel(
+    application: Application
+) : AndroidViewModel(application) {
 
     private sealed interface PendingAction {
         data object Start : PendingAction
@@ -74,7 +80,7 @@ class InterviewViewModel : ViewModel() {
                 messages = emptyList(),
                 answerInput = "",
                 isWaitingForReply = true,
-                errorMessage = null,
+                error = null,
                 canRetry = false,
                 scorecard = ScorecardData()
             )
@@ -118,11 +124,22 @@ class InterviewViewModel : ViewModel() {
         val action = pendingAction ?: return
         val session = interview ?: return
 
+        if (!isDeviceOnline(getApplication())) {
+            _uiState.update {
+                it.copy(
+                    isWaitingForReply = false,
+                    error = MockInterviewerUiState.Error(OFFLINE_ERROR_MESSAGE),
+                    canRetry = true
+                )
+            }
+            return
+        }
+
         activeJob?.cancel()
         _uiState.update {
             it.copy(
                 isWaitingForReply = true,
-                errorMessage = null,
+                error = null,
                 canRetry = false
             )
         }
@@ -142,13 +159,10 @@ class InterviewViewModel : ViewModel() {
                     "FirebaseAIException during interview [type=${e::class.java.simpleName}, message=${e.message}, cause=${e.cause}, causeMsg=${e.cause?.message}]",
                     e
                 )
-                val detail = e.cause?.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: e.localizedMessage
-                    ?: "Firebase AI error. Please retry."
                 _uiState.update {
                     it.copy(
                         isWaitingForReply = false,
-                        errorMessage = "${e::class.java.simpleName}: $detail",
+                        error = MockInterviewerUiState.Error(e.toAiError().message),
                         canRetry = true
                     )
                 }
@@ -157,7 +171,7 @@ class InterviewViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         isWaitingForReply = false,
-                        errorMessage = e.localizedMessage ?: "Request failed. Please retry.",
+                        error = MockInterviewerUiState.Error(e.toAiError().message),
                         canRetry = true
                     )
                 }

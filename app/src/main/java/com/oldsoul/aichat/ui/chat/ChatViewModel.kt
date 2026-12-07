@@ -1,8 +1,12 @@
 package com.oldsoul.aichat.ui.chat
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.oldsoul.aichat.data.GeminiRepository
+import com.oldsoul.aichat.ui.productionsafe.OFFLINE_ERROR_MESSAGE
+import com.oldsoul.aichat.ui.productionsafe.isDeviceOnline
+import com.oldsoul.aichat.ui.productionsafe.toAiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,21 +22,24 @@ import kotlin.time.TimeSource
  * through [GeminiRepository].
  */
 class ChatViewModel(
-    private val repository: GeminiRepository = GeminiRepository(),
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val repository: GeminiRepository = GeminiRepository()
     private val timeSource: TimeSource = TimeSource.Monotonic
-) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var nextMessageId = 1L
     private var streamingJob: Job? = null
+    private var lastPrompt: String? = null
 
     fun onPromptChanged(newPrompt: String) {
         _uiState.update { state ->
             state.copy(
                 promptInput = newPrompt,
-                errorMessage = if (newPrompt.isNotBlank()) null else state.errorMessage
+                error = if (newPrompt.isNotBlank()) null else state.error
             )
         }
     }
@@ -43,23 +50,55 @@ class ChatViewModel(
 
         val prompt = currentState.promptInput.trim()
         if (prompt.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Please enter a prompt before sending.") }
+            _uiState.update { it.copy(error = ChatUiState.Error("Please enter a prompt before sending.")) }
             return
         }
 
-        val userMessage = ChatMessage(
-            id = nextMessageId++,
-            text = prompt,
-            isUser = true
-        )
+        lastPrompt = prompt
+        executePrompt(prompt = prompt, appendUserMessage = true)
+    }
+
+    fun retry() {
+        val currentState = _uiState.value
+        if (currentState.isLoading) return
+        val prompt = lastPrompt ?: return
+        val alreadyHasUserBubble = currentState.messages.lastOrNull()?.let {
+            it.isUser && it.text == prompt
+        } == true
+        executePrompt(prompt = prompt, appendUserMessage = !alreadyHasUserBubble)
+    }
+
+    private fun executePrompt(prompt: String, appendUserMessage: Boolean) {
+        if (!isDeviceOnline(getApplication())) {
+            _uiState.update { state ->
+                val messages = if (appendUserMessage) {
+                    state.messages + ChatMessage(id = nextMessageId++, text = prompt, isUser = true)
+                } else {
+                    state.messages
+                }
+                state.copy(
+                    promptInput = if (appendUserMessage) "" else state.promptInput,
+                    messages = messages,
+                    isLoading = false,
+                    error = ChatUiState.Error(OFFLINE_ERROR_MESSAGE)
+                )
+            }
+            return
+        }
+
         val aiMessageId = nextMessageId++
 
         _uiState.update { state ->
+            val updatedMessages = if (appendUserMessage) {
+                state.messages + ChatMessage(id = nextMessageId++, text = prompt, isUser = true)
+            } else {
+                state.messages
+            }
             state.copy(
-                promptInput = "",
-                messages = state.messages + userMessage,
+                promptInput = if (appendUserMessage) "" else state.promptInput,
+                messages = updatedMessages,
                 isLoading = true,
-                errorMessage = null
+                error = null
             )
         }
 
@@ -110,7 +149,7 @@ class ChatViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            errorMessage = "Gemini returned an empty response."
+                            error = ChatUiState.Error("Gemini returned an empty response. Tap Retry.")
                         )
                     }
                 } else {
@@ -139,8 +178,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        errorMessage = e.localizedMessage
-                            ?: "Failed to get a response from Gemini. Please try again."
+                        error = ChatUiState.Error(e.toAiError().message)
                     )
                 }
             } finally {
@@ -156,6 +194,6 @@ class ChatViewModel(
     }
 
     fun dismissError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(error = null) }
     }
 }

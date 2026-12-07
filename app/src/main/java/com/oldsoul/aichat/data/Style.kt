@@ -5,6 +5,7 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
+import com.oldsoul.aichat.ui.productionsafe.safeRequestOptions
 import com.oldsoul.aichat.utils.examples
 import com.oldsoul.aichat.utils.persona
 
@@ -20,5 +21,6 @@ fun modelFor(style: Style): GenerativeModel {
         .generativeModel(
             modelName = "gemini-3.5-flash-lite",
             systemInstruction = instruction?.let { content { text(it) } },
+            requestOptions = safeRequestOptions,
         )
 }

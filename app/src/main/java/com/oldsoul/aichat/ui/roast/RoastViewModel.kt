@@ -1,12 +1,17 @@
 package com.oldsoul.aichat.ui.roast
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.FirebaseAIException
 import com.oldsoul.aichat.data.Style
 import com.oldsoul.aichat.data.modelFor
+import com.oldsoul.aichat.ui.productionsafe.OFFLINE_ERROR_MESSAGE
+import com.oldsoul.aichat.ui.productionsafe.collectWithInitialRetry
+import com.oldsoul.aichat.ui.productionsafe.isDeviceOnline
+import com.oldsoul.aichat.ui.productionsafe.toAiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +22,11 @@ import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the Roast My Code screen.
- * Creates and caches one [GenerativeModel] per [Style] and streams replies.
+ * Creates and caches one [GenerativeModel] per [Style] and streams replies safely.
  */
-class RoastViewModel : ViewModel() {
+class RoastViewModel(
+    application: Application
+) : AndroidViewModel(application) {
 
     private val models: Map<Style, GenerativeModel> =
         Style.entries.associateWith { style -> modelFor(style) }
@@ -28,12 +35,14 @@ class RoastViewModel : ViewModel() {
     val uiState: StateFlow<RoastUiState> = _uiState.asStateFlow()
 
     private var roastJob: Job? = null
+    private var lastCode: String? = null
+    private var lastStyle: Style? = null
 
     fun onCodeChanged(newCode: String) {
         _uiState.update { state ->
             state.copy(
                 codeInput = newCode,
-                errorMessage = if (newCode.isNotBlank()) null else state.errorMessage
+                error = if (newCode.isNotBlank()) null else state.error
             )
         }
     }
@@ -44,14 +53,39 @@ class RoastViewModel : ViewModel() {
 
     fun roastCode() {
         val currentState = _uiState.value
+        if (currentState.isLoading) return
+
         val trimmedCode = currentState.codeInput.trim()
         if (trimmedCode.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Please paste some Kotlin code to roast.") }
+            _uiState.update { it.copy(error = RoastUiState.Error("Please paste some Kotlin code to roast.")) }
+            return
+        }
+
+        lastCode = trimmedCode
+        lastStyle = currentState.selectedStyle
+        executeRoast(trimmedCode, currentState.selectedStyle)
+    }
+
+    fun retry() {
+        if (_uiState.value.isLoading) return
+        val code = lastCode ?: return
+        val style = lastStyle ?: _uiState.value.selectedStyle
+        executeRoast(code, style)
+    }
+
+    private fun executeRoast(trimmedCode: String, style: Style) {
+        if (!isDeviceOnline(getApplication())) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    error = RoastUiState.Error(OFFLINE_ERROR_MESSAGE)
+                )
+            }
             return
         }
 
         roastJob?.cancel()
-        val model = models.getValue(currentState.selectedStyle)
+        val model = models.getValue(style)
 
         _uiState.update { state ->
             state.copy(
@@ -59,14 +93,16 @@ class RoastViewModel : ViewModel() {
                 rawReply = "",
                 parsedRoast = null,
                 isLoading = true,
-                errorMessage = null
+                error = null
             )
         }
 
         roastJob = viewModelScope.launch {
             val replyBuilder = StringBuilder()
             try {
-                model.generateContentStream(trimmedCode).collect { chunk ->
+                model.generateContentStream(trimmedCode).collectWithInitialRetry(
+                    hasReceivedText = { replyBuilder.isNotEmpty() }
+                ) { chunk ->
                     val text = chunk.text
                     if (!text.isNullOrEmpty()) {
                         replyBuilder.append(text)
@@ -84,7 +120,7 @@ class RoastViewModel : ViewModel() {
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            errorMessage = "Gemini returned an empty response."
+                            error = RoastUiState.Error("Gemini returned an empty response. Tap Retry.")
                         )
                     }
                 } else {
@@ -98,13 +134,14 @@ class RoastViewModel : ViewModel() {
                     }
                 }
             } catch (e: CancellationException) {
+                _uiState.update { it.copy(isLoading = false) }
                 throw e
             } catch (e: FirebaseAIException) {
                 Log.e(TAG, "FirebaseAIException during roast: ${e.message}", e)
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        errorMessage = e.localizedMessage ?: "Firebase AI error occurred."
+                        error = RoastUiState.Error(e.toAiError().message)
                     )
                 }
             } catch (e: Exception) {
@@ -112,7 +149,7 @@ class RoastViewModel : ViewModel() {
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        errorMessage = e.localizedMessage ?: "Failed to roast code. Please try again."
+                        error = RoastUiState.Error(e.toAiError().message)
                     )
                 }
             } finally {

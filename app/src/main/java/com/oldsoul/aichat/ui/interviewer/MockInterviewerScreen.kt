@@ -341,9 +341,9 @@ fun InterviewScreen(
                 bars = uiState.tokenBars
             )
 
-            if (uiState.errorMessage != null) {
+            uiState.error?.let { error ->
                 ErrorRetryCard(
-                    message = uiState.errorMessage,
+                    message = error.message,
                     canRetry = uiState.canRetry && !uiState.isWaitingForReply,
                     onRetryClick = onRetryClick
                 )

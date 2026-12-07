@@ -5,6 +5,7 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
+import com.oldsoul.aichat.ui.productionsafe.safeRequestOptions
 
 fun interviewer(topic: String, level: String) = """
     You are a senior Android interviewer: calm, fair, hard to fool.
@@ -27,4 +28,5 @@ fun modelFor(topic: String, level: String): GenerativeModel =
         .generativeModel(
             modelName = "gemini-3.5-flash-lite",
             systemInstruction = content { text(interviewer(topic, level)) },
+            requestOptions = safeRequestOptions,
         )

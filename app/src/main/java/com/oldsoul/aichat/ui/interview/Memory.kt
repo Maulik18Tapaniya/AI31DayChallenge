@@ -4,6 +4,7 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.content
+import com.oldsoul.aichat.ui.productionsafe.withRetry
 
 enum class Memory { FULL, LAST_3 }
 
@@ -15,7 +16,7 @@ class Interview(private val model: GenerativeModel) {
             Memory.FULL -> history.toList()
             Memory.LAST_3 -> history.takeLast(6) // 3 messages + 3 replies
         }
-        return model.startChat(visible).sendMessage(message)
+        return withRetry { model.startChat(visible).sendMessage(message) }
     }
 
     fun remember(message: String, reply: GenerateContentResponse) {

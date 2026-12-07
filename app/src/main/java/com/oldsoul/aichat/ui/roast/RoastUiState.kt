@@ -21,5 +21,7 @@ data class RoastUiState(
     val rawReply: String = "",
     val parsedRoast: ParsedRoast? = null,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
-)
+    val error: Error? = null
+) {
+    data class Error(val message: String)
+}

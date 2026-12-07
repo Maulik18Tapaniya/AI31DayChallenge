@@ -22,5 +22,7 @@ data class ChatUiState(
     val promptInput: String = "",
     val messages: List<ChatMessage> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
-)
+    val error: Error? = null
+) {
+    data class Error(val message: String)
+}

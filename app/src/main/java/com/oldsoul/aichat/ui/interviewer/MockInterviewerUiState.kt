@@ -56,10 +56,15 @@ data class MockInterviewerUiState(
     val messages: List<InterviewMessage> = emptyList(),
     val answerInput: String = "",
     val isWaitingForReply: Boolean = false,
-    val errorMessage: String? = null,
+    val error: Error? = null,
     val canRetry: Boolean = false,
     val scorecard: ScorecardData = ScorecardData()
 ) {
+    data class Error(val message: String)
+
+    val errorMessage: String?
+        get() = error?.message
+
     companion object {
         val DEFAULT_TOPICS = listOf(
             "Compose",

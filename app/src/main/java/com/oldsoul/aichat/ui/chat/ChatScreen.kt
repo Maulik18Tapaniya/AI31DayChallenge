@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +58,7 @@ fun ChatScreen(
         uiState = uiState,
         onPromptChanged = viewModel::onPromptChanged,
         onSendClick = viewModel::sendPrompt,
+        onRetryClick = viewModel::retry,
         onCancelClick = viewModel::cancelStreaming,
         onDismissError = viewModel::dismissError,
         modifier = modifier
@@ -68,6 +71,7 @@ fun ChatScreenContent(
     uiState: ChatUiState,
     onPromptChanged: (String) -> Unit,
     onSendClick: () -> Unit,
+    onRetryClick: () -> Unit,
     onCancelClick: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier
@@ -105,9 +109,11 @@ fun ChatScreenContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (uiState.errorMessage != null) {
+            if (uiState.error != null) {
                 ErrorBanner(
-                    message = uiState.errorMessage,
+                    message = uiState.error.message,
+                    isLoading = uiState.isLoading,
+                    onRetry = onRetryClick,
                     onDismiss = onDismissError
                 )
             }
@@ -236,11 +242,15 @@ private fun LoadingBubble() {
 @Composable
 private fun ErrorBanner(
     message: String,
+    isLoading: Boolean,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -255,6 +265,12 @@ private fun ErrorBanner(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f)
             )
+            TextButton(
+                onClick = onRetry,
+                enabled = !isLoading
+            ) {
+                Text(text = "Retry")
+            }
             TextButton(onClick = onDismiss) {
                 Text(text = "Dismiss")
             }
@@ -329,6 +345,7 @@ private fun ChatScreenPreview() {
             ),
             onPromptChanged = {},
             onSendClick = {},
+            onRetryClick = {},
             onCancelClick = {},
             onDismissError = {}
         )
