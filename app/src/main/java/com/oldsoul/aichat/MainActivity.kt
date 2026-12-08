@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.oldsoul.aichat.ui.chat.ChatScreen
 import com.oldsoul.aichat.ui.crorepati.CrorepatiRoute
 import com.oldsoul.aichat.ui.interviewer.MockInterviewerRoute
+import com.oldsoul.aichat.ui.ondevice.CanPhoneRunAiScreen
 import com.oldsoul.aichat.ui.roast.RoastScreen
 import com.oldsoul.aichat.ui.sampling.SamplingPlaygroundScreen
 import com.oldsoul.aichat.ui.theme.AIChatDay1Theme
@@ -47,7 +48,8 @@ private enum class AppDestination(val label: String) {
     SamplingPlayground("Sampling Playground"),
     Roast("Roast Code"),
     Interview("Mock Interviewer"),
-    Crorepati("AI Crorepati")
+    Crorepati("AI Crorepati"),
+    OnDevice("Can my phone run AI?")
 }
 
 class MainActivity : ComponentActivity() {
@@ -143,6 +145,7 @@ private fun AIChatApp() {
                     AppDestination.Crorepati -> CrorepatiRoute(
                         onOpenDrawer = { scope.launch { drawerState.open() } }
                     )
+                    AppDestination.OnDevice -> CanPhoneRunAiScreen()
                 }
             }
         }
