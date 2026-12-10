@@ -39,6 +39,7 @@ import com.oldsoul.aichat.ui.crorepati.CrorepatiRoute
 import com.oldsoul.aichat.ui.interviewer.MockInterviewerRoute
 import com.oldsoul.aichat.ui.ondevice.CanPhoneRunAiScreen
 import com.oldsoul.aichat.ui.ondevice.OfflineSummariserScreen
+import com.oldsoul.aichat.ui.ondevice.OnDeviceChatScreen
 import com.oldsoul.aichat.ui.roast.RoastScreen
 import com.oldsoul.aichat.ui.sampling.SamplingPlaygroundScreen
 import com.oldsoul.aichat.ui.theme.AIChatDay1Theme
@@ -51,7 +52,8 @@ private enum class AppDestination(val label: String) {
     Interview("Mock Interviewer"),
     Crorepati("AI Crorepati"),
     OnDevice("Can my phone run AI?"),
-    OfflineSummariser("Offline summariser")
+    OfflineSummariser("Offline summariser"),
+    OnDeviceChat("On-device chat")
 }
 
 class MainActivity : ComponentActivity() {
@@ -100,7 +102,9 @@ private fun AIChatApp() {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                if (selectedDestination != AppDestination.Crorepati) {
+                if (selectedDestination != AppDestination.Crorepati &&
+                    selectedDestination != AppDestination.OnDeviceChat
+                ) {
                     TopAppBar(
                         title = { Text(selectedDestination.label) },
                         navigationIcon = {
@@ -149,6 +153,9 @@ private fun AIChatApp() {
                     )
                     AppDestination.OnDevice -> CanPhoneRunAiScreen()
                     AppDestination.OfflineSummariser -> OfflineSummariserScreen()
+                    AppDestination.OnDeviceChat -> OnDeviceChatScreen(
+                        onOpenDrawer = { scope.launch { drawerState.open() } }
+                    )
                 }
             }
         }
