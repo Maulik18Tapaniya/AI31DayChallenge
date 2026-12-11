@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.io.File
 
+val CHAT = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7)
+val GREEDY = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.1)
+
 class LocalLlm(private val context: Context) {
     private var engine: Engine? = null
     private var chat: Conversation? = null
@@ -29,7 +32,7 @@ class LocalLlm(private val context: Context) {
     suspend fun load(model: File): Long = withContext(Dispatchers.IO) {
         require(model.exists()) { "No model at ${model.path}" }
         val start = SystemClock.elapsedRealtime()
-        var lastError: Throwable? = null
+        val errors = mutableListOf<String>()
         for ((name, choice) in listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())) {
             var candidate: Engine? = null
             try {
@@ -46,26 +49,25 @@ class LocalLlm(private val context: Context) {
                 break
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                lastError = e
+                val msg = e.localizedMessage ?: e.message ?: e.javaClass.simpleName
+                errors.add("$name: $msg")
                 runCatching { candidate?.close() }
             }
         }
         checkNotNull(engine) {
-            "The model didn't load on the GPU or the CPU: ${lastError?.message ?: "unknown error"}"
+            "Load failed (${errors.joinToString("; ")})"
         }
         newChat()
         SystemClock.elapsedRealtime() - start
     }
 
-    /** Forgets the chat history. The model stays loaded. */
-    fun newChat() {
+    /** Forgets the chat history. The model stays loaded. Accepts sampling settings. */
+    fun newChat(sampler: SamplerConfig = CHAT) {
         chat?.close()
         chat = checkNotNull(engine).createConversation(
             ConversationConfig(
-                systemInstruction = Contents.of(
-                    "You are a helpful assistant for Android developers. Answer in at most five sentences."
-                ),
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+                systemInstruction = Contents.of("Answer briefly and exactly as asked."),
+                samplerConfig = sampler,
             )
         )
     }

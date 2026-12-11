@@ -38,6 +38,7 @@ import com.oldsoul.aichat.ui.chat.ChatScreen
 import com.oldsoul.aichat.ui.crorepati.CrorepatiRoute
 import com.oldsoul.aichat.ui.interviewer.MockInterviewerRoute
 import com.oldsoul.aichat.ui.ondevice.CanPhoneRunAiScreen
+import com.oldsoul.aichat.ui.ondevice.ModelBenchScreen
 import com.oldsoul.aichat.ui.ondevice.OfflineSummariserScreen
 import com.oldsoul.aichat.ui.ondevice.OnDeviceChatScreen
 import com.oldsoul.aichat.ui.roast.RoastScreen
@@ -53,7 +54,8 @@ private enum class AppDestination(val label: String) {
     Crorepati("AI Crorepati"),
     OnDevice("Can my phone run AI?"),
     OfflineSummariser("Offline summariser"),
-    OnDeviceChat("On-device chat")
+    OnDeviceChat("On-device chat"),
+    ModelBench("Model bench")
 }
 
 class MainActivity : ComponentActivity() {
@@ -154,6 +156,9 @@ private fun AIChatApp() {
                     AppDestination.OnDevice -> CanPhoneRunAiScreen()
                     AppDestination.OfflineSummariser -> OfflineSummariserScreen()
                     AppDestination.OnDeviceChat -> OnDeviceChatScreen(
+                        onOpenDrawer = { scope.launch { drawerState.open() } }
+                    )
+                    AppDestination.ModelBench -> ModelBenchScreen(
                         onOpenDrawer = { scope.launch { drawerState.open() } }
                     )
                 }
