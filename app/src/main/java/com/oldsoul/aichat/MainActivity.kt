@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -25,11 +28,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -38,12 +46,23 @@ import com.oldsoul.aichat.ui.chat.ChatScreen
 import com.oldsoul.aichat.ui.crorepati.CrorepatiRoute
 import com.oldsoul.aichat.ui.interviewer.MockInterviewerRoute
 import com.oldsoul.aichat.ui.ondevice.CanPhoneRunAiScreen
+import com.oldsoul.aichat.ui.ondevice.HarnessScreen
 import com.oldsoul.aichat.ui.ondevice.ModelBenchScreen
+import com.oldsoul.aichat.ui.ondevice.ModelSetupScreen
 import com.oldsoul.aichat.ui.ondevice.OfflineSummariserScreen
 import com.oldsoul.aichat.ui.ondevice.OnDeviceChatScreen
 import com.oldsoul.aichat.ui.roast.RoastScreen
+import com.oldsoul.aichat.ui.router.HybridChatScreen
+import com.oldsoul.aichat.ui.router.HybridRouterViewModel
+import com.oldsoul.aichat.ui.router.RouteLogScreen
+import com.oldsoul.aichat.ui.router.RouterSettingsScreen
 import com.oldsoul.aichat.ui.sampling.SamplingPlaygroundScreen
 import com.oldsoul.aichat.ui.theme.AIChatDay1Theme
+import com.oldsoul.aichat.ui.yaad.MeaningLabScreen
+import com.oldsoul.aichat.ui.yaad.YaadAskScreen
+import com.oldsoul.aichat.ui.yaad.YaadSearchScreen
+import com.oldsoul.aichat.ui.yaad.YaadSearchViewModel
+import com.oldsoul.aichat.ui.yaad.YaadSnapScreen
 import kotlinx.coroutines.launch
 
 private enum class AppDestination(val label: String) {
@@ -55,7 +74,16 @@ private enum class AppDestination(val label: String) {
     OnDevice("Can my phone run AI?"),
     OfflineSummariser("Offline summariser"),
     OnDeviceChat("On-device chat"),
-    ModelBench("Model bench")
+    ModelBench("Model bench"),
+    ModelSetup("Model setup"),
+    Harness("Harness"),
+    HybridChat("Hybrid chat"),
+    RouterSettings("Router settings"),
+    RouteLog("Route log"),
+    Yaad("Yaad (Snap)"),
+    MeaningLab("Meaning lab"),
+    YaadSearch("Yaad (Search)"),
+    YaadAsk("Yaad (Ask)")
 }
 
 class MainActivity : ComponentActivity() {
@@ -76,27 +104,44 @@ private fun AIChatApp() {
     var selectedDestination by rememberSaveable { mutableStateOf(AppDestination.Chat) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val hybridRouterViewModel: HybridRouterViewModel = viewModel()
+    val yaadSearchViewModel: YaadSearchViewModel = viewModel()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> hybridRouterViewModel.onForeground()
+                Lifecycle.Event.ON_STOP -> hybridRouterViewModel.onBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "AI 31 Day Challenge",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                )
-                AppDestination.entries.forEach { destination ->
-                    NavigationDrawerItem(
-                        label = { Text(destination.label) },
-                        selected = selectedDestination == destination,
-                        onClick = {
-                            selectedDestination = destination
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "AI 31 Day Challenge",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                     )
+                    AppDestination.entries.forEach { destination ->
+                        NavigationDrawerItem(
+                            label = { Text(destination.label) },
+                            selected = selectedDestination == destination,
+                            onClick = {
+                                selectedDestination = destination
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
                 }
             }
         }
@@ -160,6 +205,32 @@ private fun AIChatApp() {
                     )
                     AppDestination.ModelBench -> ModelBenchScreen(
                         onOpenDrawer = { scope.launch { drawerState.open() } }
+                    )
+                    AppDestination.ModelSetup -> ModelSetupScreen(
+                        onReadyToChat = { selectedDestination = AppDestination.OnDeviceChat }
+                    )
+                    AppDestination.Harness -> HarnessScreen()
+                    AppDestination.HybridChat -> HybridChatScreen(
+                        viewModel = hybridRouterViewModel,
+                        onOpenSettings = { selectedDestination = AppDestination.RouterSettings },
+                        onOpenModelDownload = { selectedDestination = AppDestination.ModelSetup }
+                    )
+                    AppDestination.RouterSettings -> RouterSettingsScreen(
+                        viewModel = hybridRouterViewModel
+                    )
+                    AppDestination.RouteLog -> RouteLogScreen(
+                        viewModel = hybridRouterViewModel
+                    )
+                    AppDestination.Yaad -> YaadSnapScreen()
+                    AppDestination.MeaningLab -> MeaningLabScreen()
+                    AppDestination.YaadSearch -> YaadSearchScreen(
+                        searchViewModel = yaadSearchViewModel
+                    )
+                    AppDestination.YaadAsk -> YaadAskScreen(
+                        onSearchInstead = { query ->
+                            yaadSearchViewModel.searchWithQuery(query)
+                            selectedDestination = AppDestination.YaadSearch
+                        }
                     )
                 }
             }

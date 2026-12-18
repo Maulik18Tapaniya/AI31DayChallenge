@@ -9,4 +9,10 @@
     <cache-path
         name="shared_device_reports"
         path="device_shares/" />
+    <cache-path
+        name="shared_harness_csv"
+        path="harness_shares/" />
+    <cache-path
+        name="yaad_captures"
+        path="yaad_captures/" />
 </paths>
